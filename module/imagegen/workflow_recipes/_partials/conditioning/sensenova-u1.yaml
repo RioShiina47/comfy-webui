@@ -1,0 +1,82 @@
+nodes:
+  pos_prompt:
+    class_type: CLIPTextEncode
+    title: "CLIP Text Encode (Positive)"
+  neg_prompt:
+    class_type: CLIPTextEncode
+    title: "CLIP Text Encode (Negative)"
+  ckpt_loader:
+    class_type: CheckpointLoaderSimple
+    title: "Load Checkpoint"
+  sensenova_conditioning:
+    class_type: SenseNovaConditioning
+    title: "SenseNova Conditioning"
+    params:
+      task: "image"
+      max_tokens: 1024
+
+connections:
+  # No SenseNovaSamplingOptions node: ComfyUI's SenseNovaU15 model config already
+  # carries sampling_settings = {"shift": 3.0, "noise_scale": 1.0}, which
+  # SenseNovaModelSampling picks up from its inherited __init__. The official
+  # Comfy-Org U1.6 templates likewise wire the checkpoint straight to the sampler.
+  - from: "ckpt_loader:0"
+    to: "ksampler:model"
+
+  - from: "ckpt_loader:1"
+    to: "pos_prompt:clip"
+  - from: "ckpt_loader:1"
+    to: "neg_prompt:clip"
+
+  # The SenseNovaConditioning node is the only supported entry point for both
+  # U1.5 and U1.6 checkpoints: it performs the image-only re-encode of the
+  # negative prompt and forwards reference latents attached by
+  # HiDreamO1ReferenceImages. Both samplers slots must come from its outputs.
+  - from: "pos_prompt:0"
+    to: "sensenova_conditioning:conditioning"
+  - from: "neg_prompt:0"
+    to: "sensenova_conditioning:negative"
+  - from: "ckpt_loader:1"
+    to: "sensenova_conditioning:clip"
+  - from: "sensenova_conditioning:0"
+    to: "ksampler:positive"
+  - from: "sensenova_conditioning:2"
+    to: "ksampler:negative"
+
+  - from: "ckpt_loader:2"
+    to: "vae_decode:vae"
+  - from: "ckpt_loader:2"
+    to: "vae_encode:vae"
+
+dynamic_vae_chains:
+  vae_chain:
+    targets:
+      - "vae_decode:vae"
+      - "vae_encode:vae"
+
+dynamic_lora_chains:
+  lora_chain:
+    template: "LoraLoader"
+    start: "ckpt_loader"
+    output_map:
+      "0": "model"
+      "1": "clip"
+    input_map:
+      "model": "model"
+      "clip": "clip"
+    end_input_map:
+      "model": ["ksampler:model"]
+      "clip": ["pos_prompt:clip", "neg_prompt:clip", "sensenova_conditioning:clip"]
+
+# No dynamic_conditioning_chains here on purpose: regional ConditioningSetArea /
+# ConditioningCombine would replace the SenseNova-encoded conditioning and drop
+# the text_input_ids metadata that SenseNovaConditioning requires.
+
+dynamic_sensenova_reference_chains:
+  sensenova_reference_chain:
+    conditioning_node: "sensenova_conditioning"
+
+ui_map:
+  positive_prompt: "pos_prompt:text"
+  negative_prompt: "neg_prompt:text"
+  model_name: "ckpt_loader:ckpt_name"

@@ -72,12 +72,12 @@ Krea-2:
     sampler_name: "euler"
     scheduler: "simple"
 
-SenseNova-U1.5:
+SenseNova-U1:
   _defaults:
     steps: 50
     cfg: 4.0
     sampler_name: "euler"
-    scheduler: "normal"
+    scheduler: "simple"
 
 Mage-Flow:
   _defaults:

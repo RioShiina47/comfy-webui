@@ -31,7 +31,9 @@ The injector then:
 
 1. Resolves the target text-encode node that receives the enhanced prompt.
 2. Collects reference images (native ``images.image_N`` slots first, otherwise
-   ``LoadImage`` nodes) and feeds each one into its own autogrow slot.
+   ``LoadImage`` nodes) and feeds each one into its own autogrow slot, keyed as
+   ``images.<slot name>`` — the API format ComfyUI's ``COMFY_AUTOGROW_V3``
+   expansion expects.
 3. Loads the selected checkpoint through ``CLIPLoader`` and, when the chosen
    system prompt carries text, materialises it as a primitive string node.
 4. Emits a ``TextGenerateV2`` node (Sampling Mode ``off``) and wires its clean
@@ -39,6 +41,7 @@ The injector then:
 """
 
 import os
+import re
 
 import yaml
 
@@ -349,28 +352,46 @@ def _get_autogrow_slot_names(class_type, input_name='images'):
     ComfyUI exposes two flavours of Autogrow template:
 
     * ``TemplateNames(names=["image1", ...])`` -> explicit names
-    * ``TemplatePrefix(prefix="image", max=N)`` -> ``prefix + range(max)``
+    * ``TemplatePrefix(prefix="image_", max=N)`` -> ``prefix + range(N)``
 
     Returns ``None`` when the node schema cannot be introspected.
     """
+    spec = None
     try:
-        from comfy_integration.nodes import NODE_CLASS_MAPPINGS
-        node_class = NODE_CLASS_MAPPINGS.get(class_type)
+        from comfy_webui_core import node_info_manager
+        node_info = node_info_manager.get_node_info(class_type)
     except Exception:
-        node_class = None
-
-    if node_class is not None:
-        try:
-            input_types = node_class.INPUT_TYPES() or {}
-        except Exception:
-            input_types = {}
+        node_info = None
+    if isinstance(node_info, dict):
+        inputs_cfg = node_info.get('input', {}) or {}
         for category in ('required', 'optional'):
-            spec = (input_types.get(category) or {}).get(input_name)
-            if not spec or len(spec) < 2 or not isinstance(spec[1], dict):
-                continue
-            template = spec[1].get('template')
-            if not isinstance(template, dict):
-                continue
+            candidate = (inputs_cfg.get(category) or {}).get(input_name)
+            if candidate:
+                spec = candidate
+                break
+
+    if spec is None:
+        # Space checkout: the backend schema may not be reachable yet, but the
+        # bundled ComfyUI node classes still expose the same template metadata.
+        try:
+            from comfy_integration.nodes import NODE_CLASS_MAPPINGS
+            node_class = NODE_CLASS_MAPPINGS.get(class_type)
+        except Exception:
+            node_class = None
+        if node_class is not None:
+            try:
+                input_types = node_class.INPUT_TYPES() or {}
+            except Exception:
+                input_types = {}
+            for category in ('required', 'optional'):
+                candidate = (input_types.get(category) or {}).get(input_name)
+                if candidate:
+                    spec = candidate
+                    break
+
+    if isinstance(spec, (list, tuple)) and len(spec) >= 2 and isinstance(spec[1], dict):
+        template = spec[1].get('template')
+        if isinstance(template, dict):
             names = template.get('names')
             if isinstance(names, (list, tuple)) and names:
                 return [str(n) for n in names]
@@ -381,7 +402,7 @@ def _get_autogrow_slot_names(class_type, input_name='images'):
                     max_count = 100
                 return [f"{prefix}{i}" for i in range(max_count)]
 
-    # Fall back to the published TextGenerateV2 contract.
+    # Last resort: the published TextGenerateV2 contract.
     if class_type == "TextGenerateV2":
         return [f"image{i}" for i in range(1, 51)]
     return None
@@ -390,20 +411,35 @@ def _get_autogrow_slot_names(class_type, input_name='images'):
 def _collect_reference_images(assembler, target_node):
     """Collect the reference image connections feeding the prompt node.
 
-    Native autogrow slots on the target node (``images.image_N``) win; otherwise
-    every ``LoadImage`` node is scaled and used. Each image keeps its own
-    connection so the caller can wire them into separate autogrow slots.
+    Native autogrow slots on the target node win; otherwise every ``LoadImage``
+    node is scaled and used. Each image keeps its own connection so the caller
+    can wire them into separate autogrow slots.
     """
     load_image_nodes = [
         node_id for node_id, node in assembler.workflow.items()
         if isinstance(node, dict) and node.get('class_type') == 'LoadImage'
     ]
 
+    # Accept every ``images.<slot>`` key the target node's own schema declares,
+    # so both ``TemplatePrefix(prefix="image_")`` (image_0, image_1, ...) and
+    # ``TemplateNames(names=["image1", ...])`` nodes are read back correctly.
+    slot_names = _get_autogrow_slot_names(target_node.get('class_type'), 'images') or []
+    ordered_slots = {}
+    for slot_name in slot_names:
+        slot_key = f"images.{slot_name}"
+        slot_val = target_node.get('inputs', {}).get(slot_key)
+        if isinstance(slot_val, (list, tuple)):
+            ordered_slots.setdefault(slot_key, slot_val)
+
+    if ordered_slots:
+        return list(ordered_slots.values())
+
+    # Schema unavailable (offline backend): fall back to numeric suffix order.
     indexed_slots = []
     for slot_key, slot_val in target_node.get('inputs', {}).items():
-        if slot_key.startswith('images.image_') and isinstance(slot_val, (list, tuple)):
+        if slot_key.startswith('images.image') and isinstance(slot_val, (list, tuple)):
             try:
-                idx = int(slot_key.split('_')[-1])
+                idx = int(re.sub(r'\D+', '', slot_key.rsplit('.', 1)[-1]))
             except (ValueError, IndexError):
                 idx = 999
             indexed_slots.append((idx, slot_val))
@@ -534,12 +570,16 @@ def inject(assembler, chain_definition, chain_items):
     if system_prompt_conn is not None:
         text_gen_inputs["system_prompt"] = system_prompt_conn
 
-    # Wire each reference image into its own autogrow slot (image1, image2, ...).
+    # Wire each reference image into its own autogrow slot. ComfyUI's API format
+    # addresses a dynamic sub-input by its dotted path (``images.image1``), which
+    # ``build_nested_inputs`` folds into ``images={"image1": ...}``; a bare
+    # ``image1`` key is not a declared input and would reach ``execute()`` as an
+    # unexpected keyword argument.
     if image_conns:
-        slot_names = _get_autogrow_slot_names("TextGenerateV2", "images")
+        slot_names = _get_autogrow_slot_names(text_gen_node.get('class_type', "TextGenerateV2"), "images")
         if slot_names:
             for conn, slot_name in zip(image_conns, slot_names):
-                text_gen_inputs[slot_name] = conn
+                text_gen_inputs[f"images.{slot_name}"] = conn
             if len(image_conns) > len(slot_names):
                 print(
                     f"Warning: {len(image_conns)} reference images but TextGenerateV2 "

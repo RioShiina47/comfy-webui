@@ -61,6 +61,11 @@ Checkpoints:
   Ming-Image:
     latent_type: latent
     models:
+      - display_name: "Ming-Image-0.2-Design"
+        components:
+          unet: "ming_image_0.2_design_int8_convrot.safetensors"
+          clip: "ming_image_0.2_ling_mini_2.0_w4a8.safetensors"
+          vae: "ming_image_vae_bf16.safetensors"
       - display_name: "Ming-Image-0.1-Design"
         components:
           unet: "ming_image_0.1_design_int8_convrot.safetensors"
@@ -92,9 +97,11 @@ Checkpoints:
           unet: "fibo2_dev_int8_convrot.safetensors"
           clip: "qwen3vl_4b_fp8_scaled.safetensors"
           vae: "flux2-vae.safetensors"
-  SenseNova-U1.5:
+  SenseNova-U1:
     latent_type: hidream_o1_latent
     models:
+      - display_name: "SenseNova-U1.6-8B-MoT"
+        path: "sensenova_u1.6_8b_mot_int8_convrot.safetensors"
       - display_name: "SenseNova-U1.5-8B-MoT"
         path: "SenseNova-U1.5-8B-MoT-BF16-T8.safetensors"
       - display_name: "SenseNova-U1.5-8B-MoT-SFT"

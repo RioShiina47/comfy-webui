@@ -2,20 +2,22 @@ def inject(assembler, chain_definition, chain_items):
     if not chain_items:
         return
 
-    ksampler_name = chain_definition.get('ksampler_node', 'ksampler')
+    # Reference images must sit upstream of SenseNovaConditioning: its encode
+    # step is what converts them into reference latents for the sampler.
+    target_name = chain_definition.get('conditioning_node', 'sensenova_conditioning')
 
-    if ksampler_name not in assembler.node_map:
-        print(f"Warning: KSampler node '{ksampler_name}' not found for SenseNova Reference chain. Skipping.")
+    if target_name not in assembler.node_map:
+        print(f"Warning: Node '{target_name}' not found for SenseNova Reference chain. Skipping.")
         return
 
-    ksampler_id = assembler.node_map[ksampler_name]
+    target_id = assembler.node_map[target_name]
 
-    if 'positive' not in assembler.workflow[ksampler_id]['inputs'] or 'negative' not in assembler.workflow[ksampler_id]['inputs']:
-        print(f"Warning: KSampler node '{ksampler_name}' missing positive/negative inputs. Skipping.")
+    if 'conditioning' not in assembler.workflow[target_id]['inputs'] or 'negative' not in assembler.workflow[target_id]['inputs']:
+        print(f"Warning: Node '{target_name}' missing conditioning/negative inputs. Skipping.")
         return
 
-    current_pos_conditioning = assembler.workflow[ksampler_id]['inputs']['positive']
-    current_neg_conditioning = assembler.workflow[ksampler_id]['inputs']['negative']
+    current_pos_conditioning = assembler.workflow[target_id]['inputs']['conditioning']
+    current_neg_conditioning = assembler.workflow[target_id]['inputs']['negative']
 
     ref_images_id = assembler._get_unique_id()
     if hasattr(assembler, '_get_node_template'):
@@ -57,7 +59,7 @@ def inject(assembler, chain_definition, chain_items):
 
     assembler.workflow[ref_images_id] = ref_images_node
 
-    assembler.workflow[ksampler_id]['inputs']['positive'] = [ref_images_id, 0]
-    assembler.workflow[ksampler_id]['inputs']['negative'] = [ref_images_id, 1]
-    
-    print(f"SenseNova Reference injector applied. Re-routed inputs through {min(len(chain_items), 10)} reference images.")
+    assembler.workflow[target_id]['inputs']['conditioning'] = [ref_images_id, 0]
+    assembler.workflow[target_id]['inputs']['negative'] = [ref_images_id, 1]
+
+    print(f"SenseNova Reference injector applied. Re-routed '{target_name}' through {min(len(chain_items), 10)} reference images.")

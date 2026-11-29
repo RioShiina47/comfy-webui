@@ -42,7 +42,7 @@ krea-2:
     - prompt_enhancer
     - pid
 
-sensenova-u1.5:
+sensenova-u1:
   enabled_chains:
     - lora
     - sensenova_reference

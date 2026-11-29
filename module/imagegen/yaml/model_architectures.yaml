@@ -4,10 +4,10 @@ architecture_order:
   - "P-Image-OSS"
   - "Krea-2"
   - "Qwen-Image-2.1"
-  - "Fibo-2.0"
   - "MOSS-Image"
+  - "SenseNova-U1"
   - "Ming-Image"
-  - "SenseNova-U1.5"
+  - "Fibo-2.0"
   - "Mage-Flow"
   - "JoyAI-Image"
   - "Boogu-Image"
@@ -51,8 +51,8 @@ architectures:
     model_type: "p-image-oss"
   Krea-2:
     model_type: "krea-2"
-  "SenseNova-U1.5":
-    model_type: "sensenova-u1.5"
+  "SenseNova-U1":
+    model_type: "sensenova-u1"
   "Mage-Flow":
     model_type: "mage-flow"
   "JoyAI-Image":
