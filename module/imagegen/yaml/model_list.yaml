@@ -22,7 +22,7 @@ Checkpoints:
     models:
       - display_name: "MiniMaxAI/MiniMax-H3-Image"
         components:
-          unet: "minimax_h3_image_pruned_w4a8.safetensors"
+          unet: "minimax_h3_image_pruned_nvfp4.safetensors"
           clip: "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors"
           vae: "minimax_h3_image_vae_fp16.safetensors"
   P-Image-OSS:

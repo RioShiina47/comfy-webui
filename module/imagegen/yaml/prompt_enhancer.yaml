@@ -52,6 +52,12 @@ clip:
     filename: "qwen3vl_8b_nvfp4.safetensors"
   Qwen/Qwen3-VL-4B-Instruct:
     filename: "qwen3vl_4b_fp8_scaled.safetensors"
+  google/gemma-4-12B:
+    filename: "gemma4_12b_int8_convrot.safetensors"
+  google/gemma-4-E4B-it:
+    filename: "gemma4_e4b_it_int8_convrot.safetensors"
+  google/gemma-4-E2B-it:
+    filename: "gemma4_e2b_it_int8_convrot.safetensors"
 
 system_prompt:
   none: ""
