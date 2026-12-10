@@ -127,6 +127,13 @@ PixelDiT:
     scheduler: "simple"
     negative_prompt: "low quality, worst quality, over-saturated, blurry, deformed, watermark"
 
+Ideogram-4.6:
+  _defaults:
+    steps: 12
+    cfg: 1.0
+    sampler_name: "euler"
+    scheduler: "simple"
+
 Ideogram-4:
   _defaults:
     steps: 20

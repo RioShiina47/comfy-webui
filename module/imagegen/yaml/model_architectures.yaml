@@ -12,6 +12,7 @@ architecture_order:
   - "JoyAI-Image"
   - "Boogu-Image"
   - "PixelDiT"
+  - "Ideogram-4.6"
   - "Ideogram-4"
   - "Lens"
   - "FLUX.2-KV"
@@ -61,6 +62,8 @@ architectures:
     model_type: "boogu-image"
   "PixelDiT":
     model_type: "pixeldit"
+  "Ideogram-4.6":
+    model_type: "ideogram-4.6"
   "Ideogram-4":
     model_type: "ideogram-4"
   "Lens":

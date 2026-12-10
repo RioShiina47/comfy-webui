@@ -1,0 +1,121 @@
+nodes:
+  pos_prompt:
+    class_type: CLIPTextEncode
+    title: "CLIP Text Encode (Positive)"
+  # Ideogram 4.6 samples without CFG (single int8 DiT, cfg = 1), so there is no
+  # negative branch; the negative prompt is discarded via ui_map below.
+  unet_loader:
+    class_type: UNETLoader
+    title: "Load Diffusion Model"
+    params:
+      weight_dtype: "default"
+  guider:
+    class_type: BasicGuider
+    title: "Basic Guider"
+  clip_loader:
+    class_type: CLIPLoader
+    title: "Load CLIP"
+    params:
+      type: "ideogram4"
+      device: "default"
+  ksampler_select:
+    class_type: KSamplerSelect
+    title: "KSamplerSelect"
+    params:
+      sampler_name: "euler"
+  scheduler_node:
+    class_type: Ideogram4Scheduler
+    params:
+      mu: 1.25
+      std: 2.25
+      alpha: 0.25
+  random_noise:
+    class_type: RandomNoise
+  # Overrides the stock KSampler from _base_sampler.yaml: Ideogram 4.6 drives
+  # SamplerCustomAdvanced from Ideogram4Scheduler sigmas.
+  ksampler:
+    class_type: SamplerCustomAdvanced
+  vae_loader:
+    class_type: VAELoader
+    title: "Load VAE"
+
+connections:
+  - from: "unet_loader:0"
+    to: "guider:model"
+
+  - from: "clip_loader:0"
+    to: "pos_prompt:clip"
+
+  - from: "pos_prompt:0"
+    to: "guider:conditioning"
+
+  - from: "guider:0"
+    to: "ksampler:guider"
+  - from: "ksampler_select:0"
+    to: "ksampler:sampler"
+  - from: "scheduler_node:0"
+    to: "ksampler:sigmas"
+  - from: "random_noise:0"
+    to: "ksampler:noise"
+
+  - from: "vae_loader:0"
+    to: "vae_decode:vae"
+  - from: "vae_loader:0"
+    to: "vae_encode:vae"
+
+dynamic_lora_chains:
+  lora_chain:
+    template: "LoraLoader"
+    output_map:
+      "unet_loader:0": "model"
+      "clip_loader:0": "clip"
+    input_map:
+      "model": "model"
+      "clip": "clip"
+    end_input_map:
+      "model": ["guider:model"]
+      "clip": ["pos_prompt:clip"]
+
+dynamic_conditioning_chains:
+  conditioning_chain:
+    guider_node: "guider"
+    guider_target_inputs: ["conditioning"]
+    clip_source: "clip_loader:0"
+
+# Ideogram 4.6 edits on the sigmas produced by Ideogram4Scheduler, which recompute
+# when the reference latent is attached, so the chain targets the guider directly.
+dynamic_reference_latent_chains:
+  reference_latent_chain:
+    guider_node: "guider"
+    guider_target_inputs: ["conditioning"]
+    start_connections:
+      conditioning: "pos_prompt:0"
+    vae_node: "vae_loader"
+
+dynamic_pid_chains:
+  pid_chain:
+    ksampler_node: "ksampler"
+
+ui_map:
+  positive_prompt: "pos_prompt:text"
+  negative_prompt: "dummy:negative_prompt"
+  unet_name: "unet_loader:unet_name"
+  clip_name: "clip_loader:clip_name"
+  vae_name: "vae_loader:vae_name"
+
+  # The scheduler derives its sigma schedule from the actual pixel count, so it has
+  # to follow the latent resolution rather than stay at the node's 1024x1024 default.
+  width:
+    - "latent_source:width"
+    - "scheduler_node:width"
+  height:
+    - "latent_source:height"
+    - "scheduler_node:height"
+
+  seed: "random_noise:noise_seed"
+  steps: "scheduler_node:steps"
+  cfg: "dummy:cfg"
+  sampler_name: "ksampler_select:sampler_name"
+
+  scheduler: "dummy:scheduler"
+  denoise: "dummy:denoise"

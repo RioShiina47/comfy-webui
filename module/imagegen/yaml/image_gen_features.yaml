@@ -67,6 +67,12 @@ pixeldit:
   enabled_chains:
   - conditioning
 
+ideogram-4.6:
+  enabled_chains:
+  - reference_latent
+  - vae
+  - pid
+
 ideogram-4:
   enabled_chains:
   - vae

@@ -37,6 +37,7 @@ nodes:
     params:
       mu: 0.5
       std: 1.75
+      alpha: 0.50
   random_noise:
     class_type: RandomNoise
   ksampler:

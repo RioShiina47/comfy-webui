@@ -318,6 +318,11 @@ file:
       source: "hf"
       repo_id: "Comfy-Org/Ideogram-4"
       repository_file_path: "diffusion_models/ideogram4_unconditional_nvfp4_mixed.safetensors"
+    # Ideogram-4.6
+    - filename: "ideogram_4.6_int8_convrot.safetensors"
+      source: "hf"
+      repo_id: "ideogram-ai/Ideogram-4.6-dev-Comfy"
+      repository_file_path: "diffusion_models/ideogram_4.6_int8_convrot.safetensors"
     # PixelDiT
     - filename: "pixeldit_1300m_1024px_mxfp8.safetensors"
       source: "hf"

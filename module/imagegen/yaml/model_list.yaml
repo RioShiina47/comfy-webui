@@ -183,6 +183,14 @@ Checkpoints:
           unet: "pixeldit_1300m_1024px_mxfp8.safetensors"
           clip: "gemma_2_2b_it_elm_fp8_scaled.safetensors"
           vae: "pixel_space"
+  Ideogram-4.6:
+    latent_type: flux2_latent
+    models:
+      - display_name: "ideogram-ai/ideogram-4.6"
+        components:
+          unet: "ideogram_4.6_int8_convrot.safetensors"
+          clip: "qwen3vl_8b_nvfp4.safetensors"
+          vae: "flux2-vae.safetensors"
   Ideogram-4:
     latent_type: flux2_latent
     models:
